@@ -5,18 +5,36 @@ data class RankedNumber(val number: Int, val count: Int)
 
 object LottoEngine {
     fun parseCsv(text: String): List<Draw> {
+        val lines = text.removePrefix("\uFEFF").lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+        if (lines.isEmpty()) return emptyList()
+
+        val header = lines.first().lowercase()
+        val mbnetFormat = header.contains("liczby") && header.contains("numer") && header.contains("data")
+        val dataLines = if (mbnetFormat) lines.drop(1) else lines.drop(1)
         val out = mutableListOf<Draw>()
-        text.lineSequence().drop(1).forEach { line ->
-            val cells = line.split(Regex("[,;\\t]")).map { it.trim().trim('"') }
-            if (cells.size >= 7) {
-                val nums = cells.takeLast(6).mapNotNull { it.toIntOrNull() }
-                if (nums.size == 6 && nums.distinct().size == 6 && nums.all { it in 1..49 }) {
-                    out += Draw(cells.first(), nums.sorted())
+
+        dataLines.forEach { line ->
+            val draw = if (mbnetFormat) {
+                // MBNet: numer;data;godzina;liczby;dodatkowe;mnoznik;premia
+                val cells = line.split(';').map { it.trim().trim('"') }
+                if (cells.size < 4) null else {
+                    val nums = cells[3].split(',').mapNotNull { it.trim().toIntOrNull() }
+                    if (isValidDraw(nums)) Draw(cells[1].ifBlank { cells[0] }, nums.sorted()) else null
                 }
+            } else {
+                val cells = line.split(Regex("[,;\\t]")).map { it.trim().trim('"') }
+                val candidates = cells.mapNotNull { it.toIntOrNull() }
+                val nums = candidates.takeLast(6)
+                if (isValidDraw(nums)) Draw(cells.firstOrNull().orEmpty(), nums.sorted()) else null
             }
+            if (draw != null) out += draw
         }
         return out.distinctBy { it.date to it.numbers }
     }
+
+    private fun isValidDraw(numbers: List<Int>): Boolean =
+        numbers.size == 6 && numbers.distinct().size == 6 && numbers.all { it in 1..49 }
+
     fun frequencies(draws: List<Draw>): List<RankedNumber> {
         val counts = IntArray(50)
         draws.forEach { d -> d.numbers.forEach { counts[it]++ } }
