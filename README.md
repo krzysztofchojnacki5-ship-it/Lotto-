@@ -18,3 +18,7 @@ Wyniki należy pobierać z oficjalnych danych Totalizatora Sportowego lub import
 
 ## Build lokalny
 `gradle assembleDebug`
+
+
+## Build status
+Initial Android build is configured in GitHub Actions.
